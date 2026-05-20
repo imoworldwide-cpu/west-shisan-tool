@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>試算作成ツール｜WEST ウエスト</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500;700;900&family=Noto+Serif+JP:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root {
+  /* WEST brand palette */
+  --west-navy:   #1a2744;
+  --west-navy-d: #111b33;
+  --west-red:    #c0272d;
+  --west-red-d:  #9a1f24;
+  --west-red-l:  #e8484e;
+  --west-gold:   #c8a45a;
+  --west-gold-l: #e8cc88;
+  --west-cream:  #faf6ee;
+  --west-warm:   #f2ead8;
+  --west-mid:    #e4d9c2;
+  --west-border: #c8b99a;
+  --west-border-d:#a8956e;
+  --ink:         #1a1a18;
+  --ink-l:       #4a4a44;
+  --ink-g:       #888880;
+  --white:       #ffffff;
+  --grn:         #2d6a4f;
+  --grn-p:       #d4edd8;
+  --red-p:       #fce4e4;
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Noto Sans JP',sans-serif;background:var(--west-cream);color:var(--ink);font-size:14px;line-height:1.6}
+
+/* ── HEADER ─────────────────────────────────────────────────────── */
+.app-header{
+  background:var(--west-navy);
+  border-bottom:4px solid var(--west-red);
+  padding:0 2rem;
+  display:flex;align-items:center;justify-content:space-between;
+  height:64px;position:sticky;top:0;z-index:100;
+}
+.header-brand{display:flex;align-items:center;gap:14px}
+.header-logo{
+  background:var(--west-red);
+  color:var(--white);
+  font-family:'Noto Serif JP',serif;
+  font-size:18px;font-weight:700;
+  letter-spacing:.08em;
+  padding:6px 14px;
+  border:2px solid var(--west-gold);
+  line-height:1;
+}
+.header-title{
+  color:var(--white);
+  font-family:'Noto Serif JP',serif;
+  font-size:17px;font-weight:600;
+  letter-spacing:.1em;
+}
+.header-sub{
+  font-size:11px;color:var(--west-gold-l);
+  letter-spacing:.15em;font-weight:300;
+}
+
+/* ── STEP NAV ────────────────────────────────────────────────────── */
+.step-nav{
+  background:var(--west-navy-d);
+  border-bottom:1px solid rgba(200,180,130,.25);
+  display:flex;overflow-x:auto;
+}
+.step-btn{
+  display:flex;align-items:center;gap:8px;
+  padding:13px 22px;border:none;background:none;
+  cursor:pointer;font-family:'Noto Sans JP',sans-serif;
+  font-size:12px;font-weight:500;color:rgba(255,255,255,.55);
+  border-bottom:3px solid transparent;
+  transition:all .2s;white-space:nowrap;letter-spacing:.04em;
+}
+.step-btn:hover{color:var(--white);background:rgba(255,255,255,.06)}
+.step-btn.active{color:var(--west-gold-l);border-bottom-color:var(--west-red);font-weight:700}
+.step-num{
+  width:22px;height:22px;border-radius:50%;
+  background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.2);
+  display:flex;align-items:center;justify-content:center;
+  font-size:11px;font-weight:700;color:rgba(255,255,255,.5);flex-shrink:0;
+}
+.step-btn.active .step-num{background:var(--west-red);border-color:var(--west-red);color:#fff}
+
+/* ── LAYOUT ──────────────────────────────────────────────────────── */
+.main{display:grid;grid-template-columns:1fr 310px;max-width:1280px;margin:0 auto;min-height:calc(100vh - 118px)}
+.content-area{padding:1.75rem;border-right:1px solid var(--west-border)}
+.sidebar{padding:1.25rem;background:var(--west-navy-d);position:sticky;top:118px;height:fit-content;overflow-y:auto;max-height:calc(100vh - 122px)}
+
+.panel{display:none}.panel.active{display:block}
+
+/* ── CARDS ───────────────────────────────────────────────────────── */
+.card{
+  background:var(--white);
+  border:1px solid var(--west-border);
+  border-top:3px solid var(--west-navy);
+  border-radius:0 0 6px 6px;
+  margin-bottom:20px;
+  box-shadow:0 3px 14px rgba(26,39,68,.1);
+}
+.card-head{
+  background:var(--west-navy);
+  padding:11px 18px;
+  display:flex;align-items:center;gap:10px;
+}
+.card-head h3{
+  font-family:'Noto Serif JP',serif;
+  font-size:14px;font-weight:600;
+  color:var(--white);letter-spacing:.08em;
+}
+.card-icon{
+  width:26px;height:26px;border-radius:4px;
+  background:var(--west-red);
+  display:flex;align-items:center;justify-content:center;
+  font-size:13px;flex-shrink:0;
+  border:1px solid rgba(255,255,255,.2);
+}
+.card-body{padding:18px}
+
+/* ── SECTION LABEL (inside card) ──────────────────────────────── */
+.sec-label{
+  font-size:11px;font-weight:700;letter-spacing:.1em;
+  color:var(--west-navy);text-transform:uppercase;
+  border-bottom:2px solid var(--west-red);
+  padding-bottom:4px;margin-bottom:12px;margin-top:4px;
+  display:inline-block;
+}
+
+/* ── FORM ────────────────────────────────────────────────────────── */
+.fg{display:grid;gap:12px}
+.fg2{grid-template-columns:1fr 1fr}
+.fg3{grid-template-columns:1fr 1fr 1fr}
+.fg4{grid-template-columns:repeat(4,1fr)}
+.field{display:flex;flex-direction:column;gap:4px}
+.field label{font-size:11px;font-weight:600;color:var(--west-navy);letter-spacing:.04em}
+
+.iw{position:relative}
+.iw .sfx{position:absolute;right:9px;top:50%;transform:translateY(-50%);font-size:12px;color:var(--ink-g);pointer-events:none;font-weight:500}
+.iw input{padding-right:34px}
+
+input[type=number],input[type=text],select{
+  width:100%;height:36px;padding:0 10px;
+  border:1.5px solid var(--west-border);border-radius:4px;
+  font-family:'Noto Sans JP',sans-serif;font-size:13px;font-weight:500;color:var(--ink);
+  background:var(--west-cream);outline:none;
+  transition:border-color .15s,box-shadow .15s;-moz-appearance:textfield;
+}
+input[type=number]::-webkit-outer-spin-button,
+input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
+input:focus,select:focus{
+  border-color:var(--west-navy);
+  box-shadow:0 0 0 3px rgba(26,39,68,.12);
+  background:#fff;
+}
+input[readonly]{background:var(--west-warm);color:var(--ink-l);font-weight:400}
+
+/* ── SCHEDULE TABLE ──────────────────────────────────────────────── */
+.sched-table{width:100%;border-collapse:collapse;font-size:12px}
+.sched-table th{
+  background:var(--west-navy);color:var(--white);
+  padding:8px 6px;font-size:11px;font-weight:500;
+  border:1px solid rgba(255,255,255,.1);text-align:center;letter-spacing:.04em;
+}
+.sched-table th:first-child{text-align:left;min-width:40px}
+.sched-table td{border:1px solid var(--west-border);padding:3px 4px;vertical-align:middle}
+.sched-table td:first-child{
+  font-size:13px;font-weight:700;color:var(--west-navy);
+  text-align:center;background:var(--west-warm);width:44px;
+}
+.sched-table select{
+  height:30px;font-size:12px;padding:0 4px;
+  border:none;border-radius:3px;background:transparent;
+  width:100%;cursor:pointer;
+}
+.sched-table select:focus{background:rgba(192,39,45,.08);outline:none;box-shadow:none}
+.sched-table input[type=number],
+.sched-table input[type=text]{
+  height:30px;font-size:12px;text-align:right;padding:0 6px;
+  border:none;border-radius:3px;background:transparent;
+}
+.sched-table input[type=text]{text-align:center}
+.sched-table input:focus{background:rgba(192,39,45,.08);border:none;box-shadow:none}
+.sched-table .cc{
+  text-align:right;font-family:'Noto Serif JP',serif;
+  color:var(--ink-l);padding-right:8px;white-space:nowrap;font-size:12px;
+}
+.sched-table .tr-closed td{background:#f0ede8;color:var(--west-border)}
+.sched-table .tr-closed input{color:var(--west-border);pointer-events:none}
+.sched-table .tr-foot td{
+  background:var(--west-navy);color:var(--white);
+  font-weight:600;font-size:12px;
+}
+.sched-table .tr-foot .cc{color:var(--west-gold-l)}
+.col-l{background:#fffbf2}.col-d{background:#f4f4ff}
+.sched-table th.col-l{background:#8b5e15}
+.sched-table th.col-d{background:#3a3a6a}
+
+/* ── DAY TOGGLE BUTTON ───────────────────────────────────────────── */
+.dtog{
+  border:1.5px solid var(--west-border-d);border-radius:3px;
+  padding:5px 10px;font-family:'Noto Sans JP',sans-serif;
+  font-size:11px;font-weight:700;cursor:pointer;
+  background:var(--west-warm);color:var(--ink-l);
+  transition:all .15s;user-select:none;white-space:nowrap;
+  letter-spacing:.04em;
+}
+.dtog.on{
+  background:var(--west-navy);color:#fff;
+  border-color:var(--west-navy);
+}
+
+/* ── PNL TABLE ───────────────────────────────────────────────────── */
+.pnl-table{width:100%;border-collapse:collapse;font-size:13px}
+.pnl-table td{padding:7px 14px;border-bottom:1px solid var(--west-border)}
+.pnl-table .rl{color:var(--ink)}
+.pnl-table .rp{text-align:right;font-size:11px;color:var(--ink-g);width:60px}
+.pnl-table .rv{text-align:right;font-family:'Noto Serif JP',serif;width:130px}
+.pnl-table .sec td{
+  background:var(--west-navy);color:var(--west-gold-l);
+  font-size:10px;font-weight:700;letter-spacing:.14em;
+  text-transform:uppercase;padding:6px 14px;
+}
+.pnl-table .sub td{background:var(--west-warm);font-weight:700;border-bottom:2px solid var(--west-border-d);color:var(--west-navy)}
+.pnl-table .profit td{background:var(--grn-p);font-size:15px;font-weight:700;color:var(--grn);border-top:2.5px solid var(--grn);border-bottom:2.5px solid var(--grn)}
+.pnl-table .loss td{background:var(--red-p);font-size:15px;font-weight:700;color:var(--west-red);border-top:2.5px solid var(--west-red);border-bottom:2.5px solid var(--west-red)}
+.pnl-table .ind td:first-child{padding-left:28px}
+.pnl-table tr:last-child td{border-bottom:none}
+
+/* ── SIDEBAR ─────────────────────────────────────────────────────── */
+.sb-title{
+  font-size:10px;font-weight:700;letter-spacing:.14em;
+  color:var(--west-gold);text-transform:uppercase;
+  margin-bottom:12px;padding-bottom:8px;
+  border-bottom:1px solid rgba(200,164,90,.3);
+}
+.kpi{
+  background:rgba(255,255,255,.06);
+  border:1px solid rgba(200,164,90,.2);
+  border-radius:4px;padding:12px 14px;margin-bottom:8px;
+}
+.kpi-lbl{font-size:10px;color:var(--west-gold);letter-spacing:.08em;text-transform:uppercase;margin-bottom:3px}
+.kpi-val{font-family:'Noto Serif JP',serif;font-size:20px;font-weight:700;color:var(--white);line-height:1.2}
+.kpi-sub{font-size:11px;color:rgba(255,255,255,.45);margin-top:2px;line-height:1.5}
+.kpi.pos .kpi-val{color:#5dd898}.kpi.neg .kpi-val{color:#ff7070}
+
+.bar-wrap{margin-top:10px}
+.bar-lbl{display:flex;justify-content:space-between;font-size:11px;color:rgba(255,255,255,.4);margin-bottom:6px}
+.bar-track{height:8px;border-radius:2px;background:rgba(255,255,255,.1);overflow:hidden;border:1px solid rgba(255,255,255,.08)}
+.bar-fill{height:100%;border-radius:2px;transition:width .5s,background .3s}
+
+/* ── LABOR BLOCKS ────────────────────────────────────────────────── */
+.labor-lunch{background:#fffbf0;border:1px solid #e8d090;border-radius:5px;padding:13px 15px;margin-bottom:14px;border-left:4px solid #c8a45a}
+.labor-dinner{background:#f4f4ff;border:1px solid #c0c0f0;border-radius:5px;padding:13px 15px;margin-bottom:14px;border-left:4px solid #3a3a8a}
+.labor-label{font-size:11px;font-weight:700;letter-spacing:.08em;margin-bottom:10px}
+.labor-lunch .labor-label{color:#7a5010}
+.labor-dinner .labor-label{color:#2a2a6a}
+.labor-stat{margin-top:9px;font-size:12px;color:var(--ink-l);display:flex;gap:16px;flex-wrap:wrap}
+.labor-stat strong{color:var(--ink);font-weight:700}
+
+/* ── BREAKEVEN TABLE ─────────────────────────────────────────────── */
+.be-table{width:100%;border-collapse:collapse;font-size:12px}
+.be-table th{background:var(--west-navy);color:var(--white);border:1px solid rgba(255,255,255,.1);padding:8px 6px;font-size:11px;font-weight:500;text-align:right}
+.be-table th:first-child{text-align:left;min-width:90px}
+.be-table td{border:1px solid var(--west-border);padding:6px 8px;text-align:right;font-family:'Noto Serif JP',serif;font-size:12px}
+.be-table td:first-child{text-align:left;font-family:'Noto Sans JP',sans-serif;font-size:12px;color:var(--ink-l)}
+.be-table .pc{color:var(--grn);font-weight:700}.be-table .lc{color:var(--west-red)}
+.be-table .sub td{background:var(--west-warm);font-weight:700;color:var(--west-navy)}
+.be-table .hl{background:rgba(26,39,68,.06)}
+
+/* ── TIP BOX ─────────────────────────────────────────────────────── */
+.tip{
+  background:var(--west-warm);
+  border-left:3px solid var(--west-gold);
+  border-radius:0 4px 4px 0;
+  padding:10px 13px;margin-top:12px;
+  font-size:12px;color:var(--ink-l);line-height:1.7;
+}
+.sb-tip{
+  background:rgba(200,164,90,.1);
+  border:1px solid rgba(200,164,90,.25);
+  border-radius:4px;padding:10px 12px;
+  font-size:11px;color:rgba(255,255,255,.6);
+  margin-top:10px;line-height:1.6;
+}
+.sb-tip strong{color:var(--west-gold-l)}
+
+/* ── DIVIDER ─────────────────────────────────────────────────────── */
+.dvdr{height:1px;background:var(--west-border);margin:12px 0}
+
+/* ── BUTTONS ─────────────────────────────────────────────────────── */
+.nav-acts{display:flex;gap:10px;margin-top:22px}
+.btn{
+  display:inline-flex;align-items:center;gap:6px;
+  padding:10px 20px;border-radius:3px;
+  font-family:'Noto Sans JP',sans-serif;font-size:13px;font-weight:600;
+  cursor:pointer;border:1.5px solid var(--west-border-d);
+  background:var(--white);color:var(--ink);transition:all .15s;
+  letter-spacing:.04em;
+}
+.btn:hover{background:var(--west-warm);border-color:var(--west-navy)}
+.btn-p{
+  background:var(--west-red);color:#fff;border-color:var(--west-red-d);
+}
+.btn-p:hover{background:var(--west-red-d)}
+.btn-navy{background:var(--west-navy);color:#fff;border-color:var(--west-navy-d)}
+.btn-navy:hover{background:var(--west-navy-d)}
+
+/* ── EXPORT BAR ──────────────────────────────────────────────────── */
+.exp-bar{
+  background:var(--west-navy);border-top:2px solid var(--west-red);
+  padding:10px 22px;display:flex;gap:10px;align-items:center;justify-content:flex-end;
+  position:sticky;bottom:0;z-index:50;
+}
+.exp-bar .hint{font-size:11px;color:rgba(255,255,255,.4);margin-right:auto;letter-spacing:.04em}
+
+/* ── DECORATIVE LINE ─────────────────────────────────────────────── */
+.gold-line{height:2px;background:linear-gradient(90deg,var(--west-gold),var(--west-gold-l),var(--west-gold));border-radius:1px;margin-bottom:16px}
+
+@media(max-width:900px){
+  .main{grid-template-columns:1fr}
+  .sidebar{position:static;border-top:2px solid var(--west-red);max-height:none}
+  .fg4{grid-template-columns:1fr 1fr}.fg3{grid-template-columns:1fr 1fr}
+}
+@media(max-width:600px){
+  .content-area{padding:1rem}.fg2{grid-template-columns:1fr}.fg3{grid-template-columns:1fr}
+}
+.btn-excel{background:#1d6f42;color:#fff;border-color:#155234}
+.btn-excel:hover{background:#155234}
+.btn-excel:disabled{background:#888;border-color:#666;cursor:not-allowed;opacity:.7}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spin{display:inline-block;animation:spin .8s linear infinite}
+</style>
+</head>
+<body>
+
+<header class="app-header">
+  <div class="header-brand">
+    <div class="header-logo">WEST</div>
+    <div>
+      <div class="header-title">試算作成ツール</div>
+      <div class="header-sub">店舗開業 損益シミュレーション</div>
+    </div>
+  </div>
+</header>
+
+<nav class="step-nav">
+  <button class="step-btn active" onclick="goStep(0,this)"><span class="step-num">1</span>店舗・営業設定</button>
+  <button class="step-btn" onclick="goStep(1,this)"><span class="step-num">2</span>売上予測</button>
+  <button class="step-btn" onclick="goStep(2,this)"><span class="step-num">3</span>人件費</button>
+  <button class="step-btn" onclick="goStep(3,this)"><span class="step-num">4</span>固定費・変動費</button>
+  <button class="step-btn" onclick="goStep(4,this)"><span class="step-num">5</span>損益計算書</button>
+  <button class="step-btn" onclick="goStep(5,this)"><span class="step-num">6</span>損益分岐点</button>
+</nav>
+
+<div class="main">
+<div class="content-area">
+
+<!-- ══ STEP 1 ══ -->
+<div class="panel active" id="p0">
+  <div class="card">
+    <div class="card-head"><div class="card-icon">🏮</div><h3>店舗情報</h3></div>
+    <div class="card-body">
+      <div class="fg fg2">
+        <div class="field"><label>店舗名</label><input type="text" id="shop-name" value="うどんWEST ○○店" oninput="recalc()"></div>
+        <div class="field"><label>業態・コンセプト</label><input type="text" id="shop-concept" value="うどん専門店"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div class="card-icon">🪑</div><h3>座席数</h3></div>
+    <div class="card-body">
+      <div class="fg fg3">
+        <div class="field"><label>テーブル席</label><input type="number" id="tbl-seats" value="42" min="0" oninput="recalc()"></div>
+        <div class="field"><label>カウンター・バー席</label><input type="number" id="bar-seats" value="10" min="0" oninput="recalc()"></div>
+        <div class="field"><label>合計座席数（自動）</label><input type="number" id="total-seats" readonly></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div class="card-icon">📅</div><h3>曜日別 営業設定</h3></div>
+    <div class="card-body">
+      <p style="font-size:12px;color:var(--ink-l);margin-bottom:12px">
+        各曜日の営業可否と、ランチ・ディナーの開始・終了時刻を設定してください。<br>
+        時刻が空欄のサービスはその曜日に営業なしとみなされ、回転数・シフト費用から自動除外されます。
+      </p>
+      <div style="overflow-x:auto">
+        <table class="sched-table">
+          <thead>
+            <tr>
+              <th>曜日</th><th>営業</th>
+              <th class="col-l">☀️ ランチ 開始</th>
+              <th class="col-l">☀️ ランチ 終了</th>
+              <th class="col-d">🌙 ディナー 開始</th>
+              <th class="col-d">🌙 ディナー 終了</th>
+            </tr>
+          </thead>
+          <tbody id="sched-tbody"></tbody>
+        </table>
+      </div>
+      <div class="fg fg2" style="margin-top:13px">
+        <div class="field"><label>週あたり営業日数</label><input type="number" id="days-wk" readonly></div>
+        <div class="field"><label>月あたり営業日数（概算）</label><input type="number" id="days-mo" readonly></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="nav-acts">
+    <button class="btn btn-p" onclick="goStep(1,document.querySelectorAll('.step-btn')[1])">次へ：売上予測 →</button>
+  </div>
+</div>
+
+<!-- ══ STEP 2 ══ -->
+<div class="panel" id="p1">
+  <div class="card">
+    <div class="card-head"><div class="card-icon">💰</div><h3>客単価・ドリンク比率</h3></div>
+    <div class="card-body">
+      <div class="fg fg2">
+        <div style="background:#fffbf0;border:1px solid #e8d090;border-radius:5px;padding:12px 14px;border-left:4px solid #c8a45a">
+          <div style="font-size:11px;font-weight:700;color:#7a5010;letter-spacing:.06em;margin-bottom:10px">☀️ ランチ</div>
+          <div class="fg fg2">
+            <div class="field"><label>客単価（円）</label><div class="iw"><input type="number" id="lunch-price" value="2000" min="0" oninput="recalc()"><span class="sfx">円</span></div></div>
+            <div class="field"><label>ドリンク比率</label><div class="iw"><input type="number" id="lunch-bev-pct" value="15" min="0" max="100" oninput="recalc()"><span class="sfx">%</span></div></div>
+          </div>
+        </div>
+        <div style="background:#f4f4ff;border:1px solid #c0c0f0;border-radius:5px;padding:12px 14px;border-left:4px solid #3a3a8a">
+          <div style="font-size:11px;font-weight:700;color:#2a2a6a;letter-spacing:.06em;margin-bottom:10px">🌙 ディナー</div>
+          <div class="fg fg2">
+            <div class="field"><label>客単価（円）</label><div class="iw"><input type="number" id="dinner-price" value="5000" min="0" oninput="recalc()"><span class="sfx">円</span></div></div>
+            <div class="field"><label>ドリンク比率</label><div class="iw"><input type="number" id="dinner-bev-pct" value="25" min="0" max="100" oninput="recalc()"><span class="sfx">%</span></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div class="card-icon">🔄</div><h3>曜日別 回転数</h3></div>
+    <div class="card-body">
+      <p style="font-size:12px;color:var(--ink-l);margin-bottom:10px">回転数＝1サービス中に同じ席が何回転するか。時刻が未設定のサービスは「—」と表示されます。</p>
+      <div style="overflow-x:auto">
+        <table class="sched-table" id="turns-table">
+          <thead>
+            <tr>
+              <th>曜日</th>
+              <th class="col-l">☀️ランチ<br>回転数</th>
+              <th class="col-l">来客数</th>
+              <th class="col-l">ランチ売上</th>
+              <th class="col-d">🌙ディナー<br>回転数</th>
+              <th class="col-d">来客数</th>
+              <th class="col-d">ディナー売上</th>
+              <th>1日合計</th>
+            </tr>
+          </thead>
+          <tbody id="turns-tbody"></tbody>
+          <tfoot>
+            <tr class="tr-foot">
+              <td>週計</td>
+              <td class="cc col-l" id="t-lwk-t">—</td><td class="cc col-l" id="t-lwk-c">—</td><td class="cc col-l" id="t-lwk-s">—</td>
+              <td class="cc col-d" id="t-dwk-t">—</td><td class="cc col-d" id="t-dwk-c">—</td><td class="cc col-d" id="t-dwk-s">—</td>
+              <td class="cc" id="t-wk-tot">—</td>
+            </tr>
+            <tr class="tr-foot">
+              <td>月計</td>
+              <td class="cc col-l">—</td><td class="cc col-l" id="t-lmo-c">—</td><td class="cc col-l" id="t-lmo-s">—</td>
+              <td class="cc col-d">—</td><td class="cc col-d" id="t-dmo-c">—</td><td class="cc col-d" id="t-dmo-s">—</td>
+              <td class="cc" id="t-mo-tot">—</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      <div class="fg fg3" style="margin-top:13px">
+        <div class="field"><label>月間フード売上</label><div class="iw"><input type="number" id="food-mo" readonly><span class="sfx">円</span></div></div>
+        <div class="field"><label>月間ドリンク売上（ランチ＋ディナー）</label><div class="iw"><input type="number" id="bev-mo" readonly><span class="sfx">円</span></div></div>
+        <div class="field"><label>月間売上合計</label><div class="iw"><input type="number" id="total-mo" readonly style="font-weight:700;color:var(--west-navy)"><span class="sfx">円</span></div></div>
+      </div>
+      <div class="tip">💡 回転数の目安：ランチ1.5〜2.5回転、ディナー1〜2回転。週末・金曜は高め設定が現実的です。</div>
+    </div>
+  </div>
+
+  <div class="nav-acts">
+    <button class="btn" onclick="goStep(0,document.querySelectorAll('.step-btn')[0])">← 戻る</button>
+    <button class="btn btn-p" onclick="goStep(2,document.querySelectorAll('.step-btn')[2])">次へ：人件費 →</button>
+  </div>
+</div>
+
+<!-- ══ STEP 3 ══ -->
+<div class="panel" id="p2">
+  <div class="card">
+    <div class="card-head"><div class="card-icon">👥</div><h3>シフト別 人件費</h3></div>
+    <div class="card-body">
+      <p style="font-size:12px;color:var(--ink-l);margin-bottom:14px">ランチシフトとディナーシフトを個別に設定します。時刻未設定・定休日のシフトは営業日数から自動除外されます。</p>
+
+      <div class="labor-lunch">
+        <div class="labor-label">☀️ ランチシフト</div>
+        <div class="fg fg3">
+          <div class="field"><label>キッチン 人数</label><input type="number" id="l-kn" value="2" min="0" oninput="recalc()"></div>
+          <div class="field"><label>キッチン 時給（円）</label><div class="iw"><input type="number" id="l-kw" value="1200" min="0" oninput="recalc()"><span class="sfx">円</span></div></div>
+          <div class="field"><label>シフト時間（h）</label><div class="iw"><span class="sfx">h</span><input type="number" id="l-kh" value="5" min="0" step=".5" oninput="recalc()"></div></div>
+        </div>
+        <div class="dvdr"></div>
+        <div class="fg fg3">
+          <div class="field"><label>ホール 人数</label><input type="number" id="l-fn" value="3" min="0" oninput="recalc()"></div>
+          <div class="field"><label>ホール 時給（円）</label><div class="iw"><input type="number" id="l-fw" value="1050" min="0" oninput="recalc()"><span class="sfx">円</span></div></div>
+          <div class="field"><label>シフト時間（h）</label><div class="iw"><span class="sfx">h</span><input type="number" id="l-fh" value="5" min="0" step=".5" oninput="recalc()"></div></div>
+        </div>
+        <div class="labor-stat">
+          <span>ランチ 1日人件費：<strong id="l-day">—</strong></span>
+          <span>月間：<strong id="l-mo">—</strong></span>
+          <span id="l-days-note" style="color:var(--ink-g)"></span>
+        </div>
+      </div>
+
+      <div class="labor-dinner">
+        <div class="labor-label">🌙 ディナーシフト</div>
+        <div class="fg fg3">
+          <div class="field"><label>キッチン 人数</label><input type="number" id="d-kn" value="3" min="0" oninput="recalc()"></div>
+          <div class="field"><label>キッチン 時給（円）</label><div class="iw"><input type="number" id="d-kw" value="1200" min="0" oninput="recalc()"><span class="sfx">円</span></div></div>
+          <div class="field"><label>シフト時間（h）</label><div class="iw"><span class="sfx">h</span><input type="number" id="d-kh" value="6" min="0" step=".5" oninput="recalc()"></div></div>
+        </div>
+        <div class="dvdr"></div>
+        <div class="fg fg3">
+          <div class="field"><label>ホール 人数</label><input type="number" id="d-fn" value="4" min="0" oninput="recalc()"></div>
+          <div class="field"><label>ホール 時給（円）</label><div class="iw"><input type="number" id="d-fw" value="1050" min="0" oninput="recalc()"><span class="sfx">円</span></div></div>
+          <div class="field"><label>シフト時間（h）</label><div class="iw"><span class="sfx">h</span><input type="number" id="d-fh" value="6" min="0" step=".5" oninput="recalc()"></div></div>
+        </div>
+        <div class="labor-stat">
+          <span>ディナー 1日人件費：<strong id="d-day">—</strong></span>
+          <span>月間：<strong id="d-mo">—</strong></span>
+          <span id="d-days-note" style="color:var(--ink-g)"></span>
+        </div>
+      </div>
+
+      <div class="fg fg2">
+        <div class="field"><label>管理職・社員 月額給与合計</label><div class="iw"><input type="number" id="mgmt" value="350000" min="0" oninput="recalc()"><span class="sfx">円</span></div></div>
+        <div class="field"><label>社会保険・福利厚生（給与の%）</label><div class="iw"><span class="sfx">%</span><input type="number" id="welfare" value="15" min="0" max="50" oninput="recalc()"></div></div>
+      </div>
+      <div class="tip">💡 社会保険料（事業主負担）は給与の約14〜15%が目安。週20時間以上のパートも加入対象となります。</div>
+    </div>
+  </div>
+
+  <div class="nav-acts">
+    <button class="btn" onclick="goStep(1,document.querySelectorAll('.step-btn')[1])">← 戻る</button>
+    <button class="btn btn-p" onclick="goStep(3,document.querySelectorAll('.step-btn')[3])">次へ：固定費・変動費 →</button>
+  </div>
+</div>
+
+<!-- ══ STEP 4 ══ -->
+<div class="panel" id="p3">
+  <div class="card">
+    <div class="card-head"><div class="card-icon">🏠</div><h3>固定費（毎月一定）</h3></div>
+    <div class="card-body">
+      <div class="fg fg2">
+        <div class="field"><label>家賃・賃料（月額）</label><div class="iw"><input type="number" id="rent" value="300000" min="0" oninput="recalc()"><span class="sfx">円</span></div></div>
+        <div class="field"><label>水道光熱費（月額）</label><div class="iw"><input type="number" id="util" value="80000" min="0" oninput="recalc()"><span class="sfx">円</span></div></div>
+        <div class="field"><label>保険料（月額）</label><div class="iw"><input type="number" id="insur" value="15000" min="0" oninput="recalc()"><span class="sfx">円</span></div></div>
+        <div class="field"><label>ローン・リース返済（月額）</label><div class="iw"><input type="number" id="loan" value="100000" min="0" oninput="recalc()"><span class="sfx">円</span></div></div>
+        <div class="field"><label>減価償却費（月額）</label><div class="iw"><input type="number" id="deprec" value="50000" min="0" oninput="recalc()"><span class="sfx">円</span></div></div>
+        <div class="field"><label>その他固定費（月額）</label><div class="iw"><input type="number" id="othfix" value="0" min="0" oninput="recalc()"><span class="sfx">円</span></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><div class="card-icon">📊</div><h3>変動費（売上比率）</h3></div>
+    <div class="card-body">
+      <div class="fg fg3">
+        <div class="field"><label>食材原価率（%）</label><div class="iw"><span class="sfx">%</span><input type="number" id="foodcp" value="28" min="0" max="100" oninput="recalc()"></div></div>
+        <div class="field"><label>ドリンク原価率（%）</label><div class="iw"><span class="sfx">%</span><input type="number" id="bevcp" value="25" min="0" max="100" oninput="recalc()"></div></div>
+        <div class="field"><label>広告・販促費（%）</label><div class="iw"><span class="sfx">%</span><input type="number" id="mkt" value="3" min="0" max="100" oninput="recalc()"></div></div>
+        <div class="field"><label>消耗品・備品（%）</label><div class="iw"><span class="sfx">%</span><input type="number" id="sup" value="2" min="0" max="100" oninput="recalc()"></div></div>
+        <div class="field"><label>クレカ・決済手数料（%）</label><div class="iw"><span class="sfx">%</span><input type="number" id="ccp" value="2.5" min="0" step=".1" oninput="recalc()"></div></div>
+        <div class="field"><label>修繕・メンテナンス（%）</label><div class="iw"><span class="sfx">%</span><input type="number" id="rep" value="1" min="0" max="100" oninput="recalc()"></div></div>
+        <div class="field"><label>一般管理費（%）</label><div class="iw"><span class="sfx">%</span><input type="number" id="gen" value="3" min="0" max="100" oninput="recalc()"></div></div>
+        <div class="field"><label>法人税・住民税（%）</label><div class="iw"><span class="sfx">%</span><input type="number" id="taxp" value="1" min="0" max="50" oninput="recalc()"></div></div>
+      </div>
+      <div class="tip">
+        💡 食材原価率の目安：うどん専門店25〜30% ／ 居酒屋30〜35% ／ フレンチ30〜40%<br>
+        FLR比率（食材費＋人件費＋家賃÷売上）が70%以下だと健全とされています。
+      </div>
+    </div>
+  </div>
+
+  <div class="nav-acts">
+    <button class="btn" onclick="goStep(2,document.querySelectorAll('.step-btn')[2])">← 戻る</button>
+    <button class="btn btn-p" onclick="goStep(4,document.querySelectorAll('.step-btn')[4])">次へ：損益計算書 →</button>
+  </div>
+</div>
+
+<!-- ══ STEP 5 ══ -->
+<div class="panel" id="p4">
+  <div class="card">
+    <div class="card-head"><div class="card-icon">📑</div><h3 id="pnl-title">損益計算書（月次）</h3></div>
+    <div class="card-body" style="padding:0">
+      <table class="pnl-table" id="pnl-table"></table>
+    </div>
+  </div>
+  <div class="nav-acts">
+    <button class="btn" onclick="goStep(3,document.querySelectorAll('.step-btn')[3])">← 戻る</button>
+    <button class="btn btn-p" onclick="goStep(5,document.querySelectorAll('.step-btn')[5])">次へ：損益分岐点 →</button>
+    <button class="btn btn-excel" id="export-pnl-btn" onclick="exportExcel('pnl')">📥 Excelで保存</button>
+  </div>
+</div>
+
+<!-- ══ STEP 6 ══ -->
+<div class="panel" id="p5">
+  <div class="card">
+    <div class="card-head"><div class="card-icon">⚖️</div><h3>損益分岐点分析</h3></div>
+    <div class="card-body">
+      <div class="tip" id="be-sum" style="margin-top:0;margin-bottom:14px;border-left-color:var(--west-navy)"></div>
+      <div style="overflow-x:auto"><table class="be-table" id="be-table"></table></div>
+    </div>
+  </div>
+  <div class="nav-acts">
+    <button class="btn" onclick="goStep(4,document.querySelectorAll('.step-btn')[4])">← 損益計算書</button>
+    <button class="btn btn-navy" onclick="window.print()">🖨 印刷・PDF保存</button>
+    <button class="btn btn-excel" id="export-be-btn" onclick="exportExcel('both')">📥 Excelで保存（両シート）</button>
+  </div>
+</div>
+
+</div><!-- /content-area -->
+
+<!-- ══ SIDEBAR ══ -->
+<aside class="sidebar">
+  <div class="sb-title">リアルタイム サマリー</div>
+  <div class="kpi"><div class="kpi-lbl">月間売上（予測）</div><div class="kpi-val" id="k-rev">¥—</div><div class="kpi-sub" id="k-rev-s">入力してください</div></div>
+  <div class="kpi" id="k-pc"><div class="kpi-lbl">月間純利益</div><div class="kpi-val" id="k-pro">¥—</div><div class="kpi-sub" id="k-mar">利益率：—</div></div>
+  <div class="kpi"><div class="kpi-lbl">人件費（月間）</div><div class="kpi-val" id="k-lab">¥—</div><div class="kpi-sub" id="k-lab-s">—</div></div>
+  <div class="kpi"><div class="kpi-lbl">原価（月間）</div><div class="kpi-val" id="k-cog">¥—</div><div class="kpi-sub" id="k-cog-s">—</div></div>
+  <div class="kpi"><div class="kpi-lbl">損益分岐点（月商）</div><div class="kpi-val" id="k-be">¥—</div><div class="kpi-sub" id="k-be-s">—</div></div>
+  <div class="bar-wrap">
+    <div class="bar-lbl"><span>コスト</span><span id="bar-lbl">純利益率 —%</span></div>
+    <div class="bar-track"><div class="bar-fill" id="bar-fill" style="width:0%"></div></div>
+  </div>
+  <div class="sb-tip" id="sb-tip">各ステップを入力するとリアルタイムで更新されます。</div>
+</aside>
+</div>
+
+<div class="exp-bar">
+  <span class="hint">全入力がリアルタイムで自動計算されます</span>
+  <button class="btn btn-navy" onclick="goStep(4,document.querySelectorAll('.step-btn')[4])">📑 損益計算書</button>
+  <button class="btn btn-navy" onclick="goStep(5,document.querySelectorAll('.step-btn')[5])">⚖️ 損益分岐点</button>
+  <button class="btn btn-excel" onclick="exportExcel('both')">📥 Excelで保存</button>
+</div>
+
+<script>
+const DAYS_JP = ['月','火','水','木','金','土','日'];
+const WPM = 4.35;
+
+const dayState = [
+  {open:true,  ls:'11:00',le:'15:00',ds:'17:00',de:'22:00'},
+  {open:true,  ls:'11:00',le:'15:00',ds:'17:00',de:'22:00'},
+  {open:true,  ls:'11:00',le:'15:00',ds:'17:00',de:'22:00'},
+  {open:true,  ls:'11:00',le:'15:00',ds:'17:00',de:'22:00'},
+  {open:true,  ls:'11:00',le:'15:00',ds:'17:00',de:'23:00'},
+  {open:true,  ls:'11:00',le:'15:00',ds:'17:00',de:'23:00'},
+  {open:false, ls:'',     le:'',     ds:'17:00',de:'22:00'},
+];
+const turns=[
+  {l:1.0,d:1.5},{l:1.0,d:1.5},{l:1.0,d:1.5},{l:1.0,d:2.0},
+  {l:1.5,d:2.0},{l:1.5,d:2.5},{l:0.0,d:1.5},
+];
+
+const g=id=>document.getElementById(id);
+const v=id=>parseFloat(g(id)?.value)||0;
+const fmt=n=>'¥'+Math.round(n).toLocaleString('ja-JP');
+const pf=n=>n.toFixed(1)+'%';
+const pr=(n,t)=>t>0?pf(n/t*100):'—';
+const hrs=(s,e)=>{
+  if(!s||!e||!s.includes(':')||!e.includes(':'))return 0;
+  const[sh,sm]=s.split(':').map(Number),[eh,em]=e.split(':').map(Number);
+  const d=(eh*60+em)-(sh*60+sm);return d>0?d/60:0;
+};
+const st=(id,t)=>{const e=g(id);if(e)e.textContent=t};
+const sv=(id,v)=>{const e=g(id);if(e)e.value=v};
+
+function buildSched(){
+  const tb=g('sched-tbody');if(!tb)return;
+  tb.innerHTML='';
+  DAYS_JP.forEach((day,i)=>{
+    const s=dayState[i],cl=s.open?'':'tr-closed',dis=s.open?'':'disabled';
+    const tr=document.createElement('tr');tr.className=cl;
+    tr.innerHTML=`
+      <td>${day}</td>
+      <td style="text-align:center;padding:4px">
+        <button class="dtog ${s.open?'on':''}" onclick="toggleOpen(${i},this)">${s.open?'営業':'定休'}</button>
+      </td>
+      <td class="col-l"><input type="text" id="ls-${i}" value="${s.ls}" placeholder="--:--" maxlength="5" oninput="syncDay(${i})" ${dis}></td>
+      <td class="col-l"><input type="text" id="le-${i}" value="${s.le}" placeholder="--:--" maxlength="5" oninput="syncDay(${i})" ${dis}></td>
+      <td class="col-d"><input type="text" id="ds-${i}" value="${s.ds}" placeholder="--:--" maxlength="5" oninput="syncDay(${i})" ${dis}></td>
+      <td class="col-d"><input type="text" id="de-${i}" value="${s.de}" placeholder="--:--" maxlength="5" oninput="syncDay(${i})" ${dis}></td>
+    `;
+    tb.appendChild(tr);
+  });
+}
+
+function toggleOpen(i,btn){
+  dayState[i].open=!dayState[i].open;
+  const o=dayState[i].open;
+  btn.textContent=o?'営業':'定休';
+  btn.className='dtog '+(o?'on':'');
+  const tr=btn.closest('tr');
+  tr.className=o?'':'tr-closed';
+  tr.querySelectorAll('input').forEach(inp=>{inp.disabled=!o});
+  if(!o){turns[i].l=0;turns[i].d=0;}
+  recalc();
+}
+
+function syncDay(i){
+  dayState[i].ls=g(`ls-${i}`)?.value||'';
+  dayState[i].le=g(`le-${i}`)?.value||'';
+  dayState[i].ds=g(`ds-${i}`)?.value||'';
+  dayState[i].de=g(`de-${i}`)?.value||'';
+  recalc();
+}
+
+function buildTurns(){
+  const tb=g('turns-tbody');if(!tb)return;
+  DAYS_JP.forEach((_,i)=>{
+    const li=g(`lt-${i}`),di=g(`dt-${i}`);
+    if(li)turns[i].l=parseFloat(li.value)||0;
+    if(di)turns[i].d=parseFloat(di.value)||0;
+  });
+  tb.innerHTML='';
+  DAYS_JP.forEach((day,i)=>{
+    const s=dayState[i];
+    const lH=hrs(s.ls,s.le),dH=hrs(s.ds,s.de);
+    const hasL=lH>0&&s.open,hasD=dH>0&&s.open;
+    const tr=document.createElement('tr');
+    tr.className=s.open?'':'tr-closed';
+    const noSvc=`<span style="color:var(--west-border);font-size:11px;display:block;text-align:center;padding:8px 4px">—</span>`;
+    tr.innerHTML=`
+      <td>${day}</td>
+      <td class="col-l">${hasL?`<select id="lt-${i}" onchange="turns[${i}].l=parseFloat(this.value);recalc()" style="height:30px;font-size:12px;padding:0 4px;border:none;border-radius:3px;background:transparent;width:100%;cursor:pointer"><option value="0.0">0回転</option><option value="0.25">0.25回転</option><option value="0.5">0.5回転</option><option value="0.75">0.75回転</option><option value="1.0">1回転</option><option value="1.25">1.25回転</option><option value="1.5">1.5回転</option><option value="1.75">1.75回転</option><option value="2.0">2回転</option><option value="2.25">2.25回転</option><option value="2.5">2.5回転</option><option value="2.75">2.75回転</option><option value="3.0">3回転</option><option value="3.25">3.25回転</option><option value="3.5">3.5回転</option><option value="3.75">3.75回転</option><option value="4.0">4回転</option><option value="4.25">4.25回転</option><option value="4.5">4.5回転</option><option value="4.75">4.75回転</option><option value="5.0">5回転</option></select>`:noSvc}</td>
+      <td class="cc col-l" id="lc-${i}">—</td>
+      <td class="cc col-l" id="ls2-${i}">—</td>
+      <td class="col-d">${hasD?`<select id="dt-${i}" onchange="turns[${i}].d=parseFloat(this.value);recalc()" style="height:30px;font-size:12px;padding:0 4px;border:none;border-radius:3px;background:transparent;width:100%;cursor:pointer"><option value="0.0">0回転</option><option value="0.25">0.25回転</option><option value="0.5">0.5回転</option><option value="0.75">0.75回転</option><option value="1.0">1回転</option><option value="1.25">1.25回転</option><option value="1.5">1.5回転</option><option value="1.75">1.75回転</option><option value="2.0">2回転</option><option value="2.25">2.25回転</option><option value="2.5">2.5回転</option><option value="2.75">2.75回転</option><option value="3.0">3回転</option><option value="3.25">3.25回転</option><option value="3.5">3.5回転</option><option value="3.75">3.75回転</option><option value="4.0">4回転</option><option value="4.25">4.25回転</option><option value="4.5">4.5回転</option><option value="4.75">4.75回転</option><option value="5.0">5回転</option></select>`:noSvc}</td>
+      <td class="cc col-d" id="dc-${i}">—</td>
+      <td class="cc col-d" id="ds2-${i}">—</td>
+      <td class="cc" id="dt2-${i}">—</td>
+    `;
+    tb.appendChild(tr);
+    const lSel=document.getElementById(`lt-${i}`);
+    const dSel=document.getElementById(`dt-${i}`);
+    if(lSel){const lv=turns[i].l;[...lSel.options].forEach(o=>{if(Math.abs(parseFloat(o.value)-lv)<0.01)o.selected=true;});}
+    if(dSel){const dv=turns[i].d;[...dSel.options].forEach(o=>{if(Math.abs(parseFloat(o.value)-dv)<0.01)o.selected=true;});}
+  });
+}
+
+function recalc(){
+  const tblS=v('tbl-seats'),barS=v('bar-seats'),totS=tblS+barS;
+  sv('total-seats',totS);
+  const daysOpen=dayState.filter(s=>s.open).length;
+  sv('days-wk',daysOpen);sv('days-mo',Math.round(daysOpen*WPM));
+
+  buildTurns();
+
+  const lP=v('lunch-price'),dP=v('dinner-price'),lBevPct=v('lunch-bev-pct')/100,dBevPct=v('dinner-bev-pct')/100;
+  let lWkT=0,lWkC=0,lWkS=0,dWkT=0,dWkC=0,dWkS=0,lDays=0,dDays=0;
+
+  dayState.forEach((s,i)=>{
+    if(!s.open){['lc','ls2','dc','ds2','dt2'].forEach(p=>st(`${p}-${i}`,'—'));return;}
+    const lH=hrs(s.ls,s.le),dH=hrs(s.ds,s.de);
+    const hasL=lH>0,hasD=dH>0;
+    if(hasL)lDays++;if(hasD)dDays++;
+    const lt=hasL?(parseFloat(g(`lt-${i}`)?.value)||0):0;
+    const dt=hasD?(parseFloat(g(`dt-${i}`)?.value)||0):0;
+    const lC=Math.round(lt*totS),dC=Math.round(dt*totS);
+    const lS=lC*lP,dS=dC*dP;
+    lWkT+=lt;lWkC+=lC;lWkS+=lS;
+    dWkT+=dt;dWkC+=dC;dWkS+=dS;
+    st(`lc-${i}`,hasL?lC+'名':'—');st(`ls2-${i}`,hasL?fmt(lS):'—');
+    st(`dc-${i}`,hasD?dC+'名':'—');st(`ds2-${i}`,hasD?fmt(dS):'—');
+    st(`dt2-${i}`,fmt(lS+dS));
+  });
+
+  const lMoC=Math.round(lWkC*WPM),lMoS=lWkS*WPM;
+  const dMoC=Math.round(dWkC*WPM),dMoS=dWkS*WPM;
+  const wkTot=lWkS+dWkS,moFood=lMoS+dMoS;
+  const lBevMo=lMoS*lBevPct,dBevMo=dMoS*dBevPct,moBev=lBevMo+dBevMo,moTot=moFood+moBev;
+
+  st('t-lwk-t',lWkT.toFixed(1)+'回');st('t-lwk-c',lWkC+'名');st('t-lwk-s',fmt(lWkS));
+  st('t-dwk-t',dWkT.toFixed(1)+'回');st('t-dwk-c',dWkC+'名');st('t-dwk-s',fmt(dWkS));
+  st('t-wk-tot',fmt(wkTot));
+  st('t-lmo-c',lMoC+'名');st('t-lmo-s',fmt(lMoS));
+  st('t-dmo-c',dMoC+'名');st('t-dmo-s',fmt(dMoS));
+  st('t-mo-tot',fmt(moTot));
+  sv('food-mo',Math.round(moFood));sv('bev-mo',Math.round(moBev));sv('total-mo',Math.round(moTot));
+
+  // Labor
+  const lKD=v('l-kn')*v('l-kw')*v('l-kh'),lFD=v('l-fn')*v('l-fw')*v('l-fh');
+  const lDay=lKD+lFD,lMoLab=lDay*lDays*WPM;
+  const dKD=v('d-kn')*v('d-kw')*v('d-kh'),dFD=v('d-fn')*v('d-fw')*v('d-fh');
+  const dDay=dKD+dFD,dMoLab=dDay*dDays*WPM;
+  const mgmt=v('mgmt'),welPct=v('welfare')/100;
+  const rawLab=lMoLab+dMoLab+mgmt,welfare=rawLab*welPct,labTotal=rawLab+welfare;
+
+  st('l-day',fmt(lDay));st('l-mo',fmt(lMoLab));st('l-days-note',`（週${lDays}日 × 月${Math.round(lDays*WPM)}日）`);
+  st('d-day',fmt(dDay));st('d-mo',fmt(dMoLab));st('d-days-note',`（週${dDays}日 × 月${Math.round(dDays*WPM)}日）`);
+
+  // Fixed
+  const rent=v('rent'),util=v('util'),insur=v('insur'),loan=v('loan'),deprec=v('deprec'),othfix=v('othfix');
+  const storeT=rent+util+insur+loan+othfix,fixedT=storeT+deprec;
+
+  // Variable
+  const foodC=moFood*(v('foodcp')/100),bevC=moBev*(v('bevcp')/100),cogsT=foodC+bevC;
+  const grossP=moTot-cogsT;
+  const mktC=moTot*(v('mkt')/100),supC=moTot*(v('sup')/100),ccC=moTot*(v('ccp')/100);
+  const repC=moTot*(v('rep')/100),genC=moTot*(v('gen')/100),varT=mktC+supC+ccC+repC+genC;
+  const pbt=grossP-labTotal-fixedT-varT;
+  const taxA=pbt>0?pbt*(v('taxp')/100):0,net=pbt-taxA;
+  const marg=moTot>0?net/moTot*100:0;
+  const varR=moTot>0?(cogsT+labTotal+varT)/moTot:0.7;
+  const bep=fixedT/Math.max(1-varR,.01);
+  const flr=moTot>0?(foodC+bevC+labTotal+rent)/moTot*100:0;
+
+  // Sidebar
+  st('k-rev',moTot>0?fmt(moTot):'¥—');
+  st('k-rev-s',moTot>0?`週 ${fmt(wkTot)} ／ 年 ${fmt(moTot*12)}`:'入力してください');
+  st('k-pro',moTot>0?fmt(net):'¥—');
+  st('k-mar',moTot>0?`利益率：${pf(marg)}`:'—');
+  g('k-pc').className='kpi'+(net>=0?' pos':' neg');
+  st('k-lab',fmt(labTotal));
+  st('k-lab-s',`売上比 ${pr(labTotal,moTot)}　ランチ ${fmt(lMoLab)} ／ ディナー ${fmt(dMoLab)}`);
+  st('k-cog',fmt(cogsT));st('k-cog-s',`売上比 ${pr(cogsT,moTot)}`);
+  st('k-be',fmt(bep));st('k-be-s',`1日 ${fmt(bep/Math.max(daysOpen*WPM,1))} 以上で黒字`);
+  const bw=Math.max(0,Math.min(100,marg));
+  g('bar-fill').style.width=bw+'%';
+  g('bar-fill').style.background=net>=0?'#5dd898':'#ff7070';
+  st('bar-lbl',`純利益率 ${pf(marg)}`);
+  if(moTot>0){
+    const fs=flr<=70?'✅ 健全':flr<=80?'⚠️ やや高め':'🔴 要改善';
+    g('sb-tip').innerHTML=`FLR比率：<strong>${pf(flr)}</strong> ${fs}<br>（食材費＋人件費＋家賃 ÷ 売上。70%以下が目安）`;
+  }
+
+  // P&L
+  const sn=g('shop-name')?.value||'店舗';
+  const pt=g('pnl-title');if(pt)pt.textContent=`${sn} — 月次損益計算書`;
+  const R=moTot,f=fmt,p=n=>pr(n,R);
+  const rows=[
+    {t:'sec',l:'売上高'},
+    {l:'ランチ売上',v:lMoS,p:p(lMoS),i:true},
+    {l:'ディナー売上',v:dMoS,p:p(dMoS),i:true},
+    {l:'  ランチ ドリンク売上',v:lBevMo,p:p(lBevMo),i:true},
+    {l:'  ディナー ドリンク売上',v:dBevMo,p:p(dBevMo),i:true},
+    {t:'sub',l:'売上高合計',v:R,p:'100.0%'},
+    {t:'sec',l:'売上原価（COGS）'},
+    {l:'食材原価',v:foodC,p:p(foodC),i:true},
+    {l:'ドリンク原価',v:bevC,p:p(bevC),i:true},
+    {t:'sub',l:'粗利益',v:grossP,p:p(grossP)},
+    {t:'sec',l:'人件費'},
+    {l:'ランチシフト賃金',v:lMoLab,p:p(lMoLab),i:true},
+    {l:'ディナーシフト賃金',v:dMoLab,p:p(dMoLab),i:true},
+    {l:'管理職・社員給与',v:mgmt,p:p(mgmt),i:true},
+    {l:'福利厚生・社会保険',v:welfare,p:p(welfare),i:true},
+    {t:'sub',l:'人件費合計',v:labTotal,p:p(labTotal)},
+    {t:'sec',l:'固定費'},
+    {l:'家賃・賃料',v:rent,p:p(rent),i:true},
+    {l:'水道光熱費',v:util,p:p(util),i:true},
+    {l:'保険料',v:insur,p:p(insur),i:true},
+    {l:'ローン・リース返済',v:loan,p:p(loan),i:true},
+    {l:'その他固定費',v:othfix,p:p(othfix),i:true},
+    {t:'sub',l:'固定費小計',v:storeT,p:p(storeT)},
+    {l:'減価償却費',v:deprec,p:p(deprec),i:true},
+    {t:'sec',l:'変動費'},
+    {l:'広告・販促費',v:mktC,p:p(mktC),i:true},
+    {l:'消耗品・備品',v:supC,p:p(supC),i:true},
+    {l:'クレカ・決済手数料',v:ccC,p:p(ccC),i:true},
+    {l:'修繕・メンテナンス',v:repC,p:p(repC),i:true},
+    {l:'一般管理費',v:genC,p:p(genC),i:true},
+    {t:'sec',l:''},
+    {t:'sub',l:'税引前利益',v:pbt,p:p(pbt)},
+    {l:'法人税・住民税',v:taxA,p:p(taxA),i:true},
+    {t:net>=0?'profit':'loss',l:'純利益（税引後）',v:net,p:p(net)},
+  ];
+  const pt2=g('pnl-table');
+  if(pt2)pt2.innerHTML=rows.map(r=>{
+    if(r.t==='sec')return`<tr class="sec"><td colspan="3">${r.l}</td></tr>`;
+    if(r.t==='sub')return`<tr class="sub"><td class="rl">${r.l}</td><td class="rp">${r.p}</td><td class="rv">${f(r.v)}</td></tr>`;
+    if(r.t==='profit'||r.t==='loss')return`<tr class="${r.t}"><td class="rl">${r.l}</td><td class="rp">${r.p}</td><td class="rv">${f(r.v)}</td></tr>`;
+    return`<tr${r.i?' class="ind"':''}><td class="rl">${r.l}</td><td class="rp">${r.p}</td><td class="rv" style="color:var(--ink-l)">${f(r.v)}</td></tr>`;
+  }).join('');
+
+  // Breakeven
+  const scen=[500000,600000,700000,800000,900000,1000000,1100000,1200000,1400000,1600000];
+  const cb=s=>{
+    const cr=cogsT/Math.max(R,1),lr=labTotal/Math.max(R,1),vr=varT/Math.max(R,1);
+    const c2=s*cr,l2=s*lr,v2=s*vr,p2=s-c2-l2-v2-fixedT;
+    return{c2,l2,v2,p2};
+  };
+  const beT=g('be-table');
+  if(beT){
+    const hdr=`<tr><th>項目</th>${scen.map(s=>`<th>${(s/10000).toFixed(0)}万</th>`).join('')}</tr>`;
+    const br=[
+      {l:'売上高',fn:s=>s},
+      {l:'原価合計',fn:s=>cb(s).c2},
+      {l:'人件費',fn:s=>cb(s).l2},
+      {l:'変動費',fn:s=>cb(s).v2},
+      {l:'固定費',fn:_=>fixedT},
+      {l:'税引前利益',fn:s=>cb(s).p2,bold:true,prof:true},
+      {l:'純利益率',fn:s=>s>0?cb(s).p2/s*100:0,pct:true,prof:true},
+    ];
+    beT.innerHTML=hdr+br.map(r=>{
+      const cells=scen.map(s=>{
+        const val=r.fn(s);
+        let cl=r.prof?(val>=0?'pc':'lc'):'';
+        if(r.prof&&s>=bep&&s<bep+100001)cl+=' hl';
+        return`<td class="${cl}">${r.pct?pf(val):f(val)}</td>`;
+      }).join('');
+      return`<tr${r.bold?' class="sub"':''}><td>${r.l}</td>${cells}</tr>`;
+    }).join('');
+    const bpd=bep/Math.max(daysOpen*WPM,1);
+    const bs=g('be-sum');
+    if(bs)bs.innerHTML=`📊 <strong>損益分岐点（月商）：${fmt(bep)}</strong>　1日あたり <strong>${fmt(bpd)}</strong> 以上の売上で黒字になります。<br>現在の予測月商 <strong>${fmt(R)}</strong> は損益分岐点の <strong>${R>0?pf(R/bep*100):'—'}</strong> です。`;
+  }
+}
+
+function goStep(idx,btn){
+  document.querySelectorAll('.panel').forEach((p,i)=>p.classList.toggle('active',i===idx));
+  document.querySelectorAll('.step-btn').forEach((b,i)=>b.classList.toggle('active',i===idx));
+  window.scrollTo({top:0,behavior:'smooth'});
+  recalc();
+}
+
+// ── Excel Export ──────────────────────────────────────────────────────────────
+function exportExcel(mode){
+  // Gather current computed values by running recalc outputs
+  const tblS=v('tbl-seats'),barS=v('bar-seats'),totS=tblS+barS;
+  const daysOpen=dayState.filter(s=>s.open).length;
+  const lP=v('lunch-price'),dP=v('dinner-price'),lBevPct=v('lunch-bev-pct')/100,dBevPct=v('dinner-bev-pct')/100;
+  let lWkS=0,dWkS=0,lDays=0,dDays=0;
+  dayState.forEach((s,i)=>{
+    if(!s.open)return;
+    const lH=hrs(s.ls,s.le),dH=hrs(s.ds,s.de);
+    const hasL=lH>0,hasD=dH>0;
+    if(hasL)lDays++;if(hasD)dDays++;
+    const lt=hasL?(parseFloat(g(`lt-${i}`)?.value)||0):0;
+    const dt=hasD?(parseFloat(g(`dt-${i}`)?.value)||0):0;
+    lWkS+=Math.round(lt*totS)*lP;
+    dWkS+=Math.round(dt*totS)*dP;
+  });
+  const lMoS=lWkS*WPM,dMoS=dWkS*WPM;
+  const moFood=lMoS+dMoS,lBevMo=lMoS*lBevPct,dBevMo=dMoS*dBevPct,moBev=lBevMo+dBevMo,moTot=moFood+moBev;
+  const lKD=v('l-kn')*v('l-kw')*v('l-kh'),lFD=v('l-fn')*v('l-fw')*v('l-fh');
+  const lMoLab=(lKD+lFD)*lDays*WPM;
+  const dKD=v('d-kn')*v('d-kw')*v('d-kh'),dFD=v('d-fn')*v('d-fw')*v('d-fh');
+  const dMoLab=(dKD+dFD)*dDays*WPM;
+  const mgmt=v('mgmt'),welPct=v('welfare')/100;
+  const rawLab=lMoLab+dMoLab+mgmt,welfare=rawLab*welPct,labTotal=rawLab+welfare;
+  const rent=v('rent'),util=v('util'),insur=v('insur'),loan=v('loan'),deprec=v('deprec'),othfix=v('othfix');
+  const storeT=rent+util+insur+loan+othfix,fixedT=storeT+deprec;
+  const foodC=moFood*(v('foodcp')/100),bevC=moBev*(v('bevcp')/100),cogsT=foodC+bevC;
+  const grossP=moTot-cogsT;
+  const mktC=moTot*(v('mkt')/100),supC=moTot*(v('sup')/100),ccC=moTot*(v('ccp')/100);
+  const repC=moTot*(v('rep')/100),genC=moTot*(v('gen')/100),varT=mktC+supC+ccC+repC+genC;
+  const pbt=grossP-labTotal-fixedT-varT;
+  const taxA=pbt>0?pbt*(v('taxp')/100):0,net=pbt-taxA;
+  const marg=moTot>0?net/moTot*100:0;
+  const varR=moTot>0?(cogsT+labTotal+varT)/moTot:0.7;
+  const bep=fixedT/Math.max(1-varR,.01);
+  const sn=g('shop-name')?.value||'店舗';
+  const today=new Date().toLocaleDateString('ja-JP');
+
+  const wb=XLSX.utils.book_new();
+
+  // ── Helper: apply styles via SheetJS cell object ─────────────────────────
+  // SheetJS CE doesn't support full styling, but we can set column widths and merge cells
+  const num=(n)=>({t:'n',v:Math.round(n),z:'#,##0'});
+  const pct=(n)=>({t:'n',v:n/100,z:'0.0%'});
+  const txt=(s)=>({t:'s',v:s});
+  const bold_txt=(s)=>({t:'s',v:s});
+
+  // ── SHEET 1: 損益計算書 ────────────────────────────────────────────
+  const pnlData=[
+    [sn+' — 月次損益計算書（プロフォーマ）','',''],
+    ['作成日：'+today,'',''],
+    ['','',''],
+    ['項目','売上比率','金額（円）'],
+    ['■ 売上高','',''],
+    ['　ランチ売上',moTot>0?lMoS/moTot:0,lMoS],
+    ['　ディナー売上',moTot>0?dMoS/moTot:0,dMoS],
+    ['　ランチ ドリンク売上',moTot>0?lBevMo/moTot:0,lBevMo],
+    ['　ディナー ドリンク売上',moTot>0?dBevMo/moTot:0,dBevMo],
+    ['【売上高合計】',1,moTot],
+    ['','',''],
+    ['■ 売上原価（COGS）','',''],
+    ['　食材原価',moTot>0?foodC/moTot:0,foodC],
+    ['　ドリンク原価',moTot>0?bevC/moTot:0,bevC],
+    ['【粗利益】',moTot>0?grossP/moTot:0,grossP],
+    ['','',''],
+    ['■ 人件費','',''],
+    ['　ランチシフト賃金',moTot>0?lMoLab/moTot:0,lMoLab],
+    ['　ディナーシフト賃金',moTot>0?dMoLab/moTot:0,dMoLab],
+    ['　管理職・社員給与',moTot>0?mgmt/moTot:0,mgmt],
+    ['　福利厚生・社会保険',moTot>0?welfare/moTot:0,welfare],
+    ['【人件費合計】',moTot>0?labTotal/moTot:0,labTotal],
+    ['','',''],
+    ['■ 固定費','',''],
+    ['　家賃・賃料',moTot>0?rent/moTot:0,rent],
+    ['　水道光熱費',moTot>0?util/moTot:0,util],
+    ['　保険料',moTot>0?insur/moTot:0,insur],
+    ['　ローン・リース返済',moTot>0?loan/moTot:0,loan],
+    ['　その他固定費',moTot>0?othfix/moTot:0,othfix],
+    ['【固定費小計】',moTot>0?storeT/moTot:0,storeT],
+    ['　減価償却費',moTot>0?deprec/moTot:0,deprec],
+    ['','',''],
+    ['■ 変動費','',''],
+    ['　広告・販促費',moTot>0?mktC/moTot:0,mktC],
+    ['　消耗品・備品',moTot>0?supC/moTot:0,supC],
+    ['　クレカ・決済手数料',moTot>0?ccC/moTot:0,ccC],
+    ['　修繕・メンテナンス',moTot>0?repC/moTot:0,repC],
+    ['　一般管理費',moTot>0?genC/moTot:0,genC],
+    ['','',''],
+    ['【税引前利益】',moTot>0?pbt/moTot:0,pbt],
+    ['　法人税・住民税',moTot>0?taxA/moTot:0,taxA],
+    ['★ 純利益（税引後）',moTot>0?net/moTot:0,net],
+    ['','',''],
+    ['■ 参考指標','',''],
+    ['月間売上（年換算）','',moTot*12],
+    ['FLR比率（食材+人件費+家賃）',moTot>0?(foodC+bevC+labTotal+rent)/moTot:0,''],
+    ['損益分岐点（月商）','',bep],
+  ];
+
+  // Build worksheet with formatted cells
+  const pnlWs=XLSX.utils.aoa_to_sheet(pnlData.map((row,ri)=>{
+    return row.map((cell,ci)=>{
+      if(typeof cell==='number'&&ci===2) return {t:'n',v:Math.round(cell),z:'#,##0;(#,##0);"-"'};
+      if(typeof cell==='number'&&ci===1) return {t:'n',v:cell,z:'0.0%;(0.0%);"-"'};
+      return {t:'s',v:String(cell)};
+    });
+  }));
+
+  // Column widths
+  pnlWs['!cols']=[{wch:36},{wch:12},{wch:18}];
+
+  // Merge title row
+  pnlWs['!merges']=[
+    {s:{r:0,c:0},e:{r:0,c:2}},
+    {s:{r:1,c:0},e:{r:1,c:2}},
+  ];
+
+  XLSX.utils.book_append_sheet(wb,pnlWs,'損益計算書');
+
+  // ── SHEET 2: 損益分岐点 ───────────────────────────────────────────
+  const scen=[500000,600000,700000,800000,900000,1000000,1100000,1200000,1400000,1600000];
+  const cb2=s=>{
+    const cr=cogsT/Math.max(moTot,1),lr=labTotal/Math.max(moTot,1),vr2=varT/Math.max(moTot,1);
+    const c2=s*cr,l2=s*lr,v2=s*vr2,p2=s-c2-l2-v2-fixedT;
+    return{c2,l2,v2,p2};
+  };
+
+  const beHeader=['項目',...scen.map(s=>(s/10000).toFixed(0)+'万円')];
+  const beItems=[
+    {l:'売上高',fn:s=>s},
+    {l:'原価合計',fn:s=>cb2(s).c2},
+    {l:'人件費',fn:s=>cb2(s).l2},
+    {l:'変動費',fn:s=>cb2(s).v2},
+    {l:'固定費',fn:_=>fixedT},
+    {l:'税引前利益',fn:s=>cb2(s).p2},
+    {l:'純利益率',fn:s=>s>0?cb2(s).p2/s:0,isPct:true},
+  ];
+
+  const beAoA=[
+    [sn+' — 損益分岐点分析','','','','','','','','','',''],
+    ['作成日：'+today,'','','','','','','','','',''],
+    ['損益分岐点（月商）：'+Math.round(bep).toLocaleString('ja-JP')+'円　／　1日必要売上：'+Math.round(bep/Math.max(daysOpen*WPM,1)).toLocaleString('ja-JP')+'円','','','','','','','','','',''],
+    [''],
+    beHeader,
+    ...beItems.map(item=>[
+      item.l,
+      ...scen.map(s=>{
+        const val=item.fn(s);
+        return item.isPct?val:Math.round(val);
+      })
+    ]),
+  ];
+
+  const beWs=XLSX.utils.aoa_to_sheet(beAoA);
+
+  // Format number cells in breakeven sheet
+  const beStartRow=5; // 0-indexed: row 5 is the first data row (after headers)
+  beItems.forEach((item,ri)=>{
+    scen.forEach((_,ci)=>{
+      const cellRef=XLSX.utils.encode_cell({r:beStartRow+ri,c:ci+1});
+      if(beWs[cellRef]){
+        beWs[cellRef].z=item.isPct?'0.0%;(0.0%);"-"':'#,##0;(#,##0);"-"';
+      }
+    });
+  });
+
+  beWs['!cols']=[{wch:16},...scen.map(()=>({wch:13}))];
+  beWs['!merges']=[
+    {s:{r:0,c:0},e:{r:0,c:10}},
+    {s:{r:1,c:0},e:{r:1,c:10}},
+    {s:{r:2,c:0},e:{r:2,c:10}},
+  ];
+
+  XLSX.utils.book_append_sheet(wb,beWs,'損益分岐点');
+
+  // ── Download ────────────────────────────────────────────────────────
+  const filename=`${sn}_試算_${today.replace(/\//g,'')}.xlsx`;
+  XLSX.writeFile(wb,filename);
+}
+
+buildSched();recalc();
+</script>
+</body>
+</html>
